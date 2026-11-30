@@ -1502,7 +1502,7 @@ function startMission(id){
 }
 const zsFmt=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
 function stopZsTimer(){ if(state.zsTimer){ clearInterval(state.zsTimer); state.zsTimer=null; }
-  if(state.zsCue){ state.zsCue.forEach(clearTimeout); state.zsCue=null; }
+  if(state.zsCue){ state.zsCue.forEach(id=>{ clearTimeout(id); clearInterval(id); }); state.zsCue=null; }
   if(_zsRAF){ cancelAnimationFrame(_zsRAF); _zsRAF=0; } }
 
 /* radar-style ticked dial for the in-session tracking screen — matched to the
@@ -1666,21 +1666,30 @@ function startSession(mission){
   const TOTAL=60, PER=TOTAL/N;              // whole session runs exactly 1 minute
   _zsK=0; zsSetProgress(0, true);   // at rest: just the start line, both guides on it
 
-  // count the swinger in — a beat a second — before the clock appears
-  const cue=$('#zsCue'), live=$('#zsLive');
-  state.zsCue = ZS_CUES.slice(1).map((label,i)=>setTimeout(()=>{
-    if(!cue) return;
-    cue.textContent=label;
-    cue.classList.toggle('num', /^\d+$/.test(label));
-    cue.classList.remove('in'); void cue.offsetWidth; cue.classList.add('in');
-  }, (i+1)*1000));
-  state.zsCue.push(setTimeout(()=>{
-    if(cue) cue.remove();
-    if(live) live.classList.remove('is-off');
-    const d=document.querySelector('.zs-dial'); if(d) d.classList.remove('is-still');
-    tick();
-  }, ZS_CUES.length*1000));
-
+  // count the swinger in — a beat a second — before the clock appears.
+  // Driven by the clock, not by a chain of timers: if the page is busy for a moment
+  // (the tracker waking up on a slow tablet) the count shows the right number the
+  // instant it can, instead of sitting on "5".
+  const cue=$('#zsCue'), live=$('#zsLive'), cueT0=performance.now();
+  let shown=0;
+  const beat=()=>{
+    const i=Math.floor((performance.now()-cueT0)/1000);
+    if(i>=ZS_CUES.length){
+      clearInterval(cueIv);
+      if(cue) cue.remove();
+      if(live) live.classList.remove('is-off');
+      const d=document.querySelector('.zs-dial'); if(d) d.classList.remove('is-still');
+      tick(); return;
+    }
+    if(i!==shown && cue){
+      shown=i; const label=ZS_CUES[i];
+      cue.textContent=label;
+      cue.classList.toggle('num', /^\d+$/.test(label));
+      cue.classList.remove('in'); void cue.offsetWidth; cue.classList.add('in');
+    }
+  };
+  const cueIv=setInterval(beat, 100);
+  state.zsCue=[cueIv];
   function tick(){
     if(ZS_CAM_AT===0) showZsCam(N, first);      // 0 s — no wait after "Start!"
     // Both the arc and the guide riding its edge are drawn from one clock-derived
@@ -1953,6 +1962,9 @@ function init(){
   if(q.get('tab')) state.growthTab=q.get('tab');
   renderTabbar();
   render();
+  // wake the tracker while the app is just opening — its first run stalls the page for a
+  // moment on a tablet, which must never land on the session's count-in
+  setTimeout(()=>{ if(window.Live && Live.preload) Live.preload(); }, 700);
   if(scr) return;                                    // deep-linked into the app — skip intro
   if(q.get('launch')==='0'){ if(q.get('ob')!=='0') showOnboarding(); }
   else showLaunch();                                 // first entry: launch screen
