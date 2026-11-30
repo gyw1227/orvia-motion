@@ -731,8 +731,36 @@ function loopDemo(){
   frame(lm, now, demoCv);
 }
 
+/* What the eye sees is steadied separately from what the engine measures.
+   A One-Euro filter per joint: when a joint is nearly still it is smoothed hard
+   (the model's frame-to-frame shiver disappears), and the faster it moves the less
+   it is held back — so a downswing still reads crisp, with no rubber-band lag.
+   Visibility is eased too, so bones don't blink in and out at the threshold. */
+const EURO={ minCut:0.5, beta:0.025, dCut:0.8 };
+function euroA(fc,dt){ const r=2*Math.PI*fc*dt; return r/(r+1); }
+function steady(lm, now){
+  if(!lm){ return null; }
+  const F=L.euro;
+  if(!F || now-F.t>350 || F.p.length!==lm.length){          // first sight, or back after a gap: start fresh
+    L.euro={ t:now, p:lm.map(q=>({x:q.x,y:q.y,dx:0,dy:0,v:q.v==null?1:q.v})) };
+    return lm.map(q=>({x:q.x,y:q.y,v:q.v}));
+  }
+  const dt=Math.max(0.004,(now-F.t)/1000); F.t=now;
+  return lm.map((q,i)=>{
+    const s=F.p[i], qv=q.v==null?1:q.v;
+    const ad=euroA(EURO.dCut,dt);
+    s.dx+=ad*((q.x-s.x)/dt-s.dx); s.dy+=ad*((q.y-s.y)/dt-s.dy);
+    const fc=EURO.minCut+EURO.beta*Math.hypot(s.dx,s.dy), a=euroA(fc,dt);
+    // a joint the model can barely see drifts — hold it where it was until it's seen again
+    const k = qv<0.3 ? a*0.25 : a;
+    s.x+=k*(q.x-s.x); s.y+=k*(q.y-s.y);
+    s.v+=(qv-s.v)*Math.min(1,dt*6);
+    return {x:s.x, y:s.y, v:s.v};
+  });
+}
 function frame(lm, now, src){
   const r=L.engine.update(lm, now);
+  const shown=steady(lm, now);
   record(lm, now, r);
   if(lm) L.lastLm=lm;
   const ph=r.phase;
@@ -740,7 +768,7 @@ function frame(lm, now, src){
     if(L.engine.address && (!L.framing || ph==='address')) L.framing=framingFrom(lm);
     if(['address','takeaway','top','downswing','impact','through','finish'].includes(ph)) pushRing(src, lm, now);
     if(['takeaway','top','downswing','impact','through'].includes(ph)){
-      L.trail.push({x:(lm[15].x+lm[16].x)/2, y:(lm[15].y+lm[16].y)/2, down:ph!=='takeaway'});
+      L.trail.push({x:(shown[15].x+shown[16].x)/2, y:(shown[15].y+shown[16].y)/2, down:ph!=='takeaway'});
       if(L.trail.length>150) L.trail.shift();
     }
   }
@@ -750,8 +778,8 @@ function frame(lm, now, src){
     setChip(chipText(ph, lm));
     hintFor(ph, lm, r);
   }
-  drawCam(lm, r);
-  drawStand(lm, r);
+  drawCam(shown, r);
+  drawStand(shown, r);
   if(DEBUG) paintDebug(r, now);
 }
 
@@ -1464,7 +1492,7 @@ function puttRecord(list){
 const Live = {
   begin, attachCam, end, setMode, exportLog, setDebug,
   preload(){ return loadModel().catch(()=>{}); },
-  _pick:pickGolfer,      // pages call this on load so Start is instant
+  _pick:pickGolfer, _steady:steady,      // pages call this on load so Start is instant
   get debug(){ return DEBUG; }, get lastLog(){ return lastLog; },
   get active(){ return L.on; },
   get swings(){ return L.swings; },
