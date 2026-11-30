@@ -77,6 +77,7 @@ function createEngine(modeName, handed){
   let mode=MODES[modeName], hand=handed==='L'?'L':'R';
   let S=null, lastT=null, torso=null, phase='idle', phaseT=0, A=null;
   let stillSince=null, lastStillT=0, swing=null, count=0, prevD=0, lastSeen=-1e9;
+  let H=[];          // recent hand positions — stillness and speed are read over a short window, not frame to frame
 
   const side=()=>hand==='R'
     ? {sh:'lSh',tsh:'rSh',el:'lEl',wr:'lWr',hip:'lHip',thip:'rHip',ank:'lAnk',tank:'rAnk'}
@@ -126,7 +127,8 @@ function createEngine(modeName, handed){
     return feetIn() && h.y>shMid.y+0.5*torso && Math.abs(h.x-hipMid.x)<0.55*torso;
   }
   // the whole golfer must be in the picture — a seated or half-framed body never starts a swing
-  const feetIn=()=>S.lAnk.v>=0.4 && S.rAnk.v>=0.4;
+  // (ankles are often faint on a real camera — knees clearly in view count too)
+  const feetIn=()=>(S.lAnk.v+S.rAnk.v)/2>=0.25 || (S.lKn&&S.rKn&&(S.lKn.v+S.rKn.v)/2>=0.5);
   function captureAddress(t){
     const s=side();
     A={t, hands:{x:S.hands.x,y:S.hands.y}, nose:{x:S.nose.x,y:S.nose.y},
@@ -167,8 +169,19 @@ function createEngine(modeName, handed){
     const prevSeen=lastSeen; lastSeen=t;
     const tl=dist(mid(S.lSh,S.rSh),mid(S.lHip,S.rHip));
     torso=torso==null?tl:torso+(tl-torso)*0.08;
-    const speedPx=Math.hypot(S.vx,S.vy), P=putt();
-    const still=speedPx<(P?0.10:0.30)*torso;
+    const P=putt();
+    // a real camera shivers a few pixels every frame — judge "still" by how far the hands
+    // wander over the last third of a second, and speed by where they were 0.1 s ago
+    H.push({t,x:S.hands.x,y:S.hands.y}); while(H.length && t-H[0].t>600) H.shift();
+    const win=H.filter(h=>t-h.t<=350);
+    let spread=Infinity;
+    if(win.length>=4 && t-win[0].t>=250){
+      const mx=win.reduce((a,h)=>a+h.x,0)/win.length, my=win.reduce((a,h)=>a+h.y,0)/win.length;
+      spread=Math.max(...win.map(h=>Math.hypot(h.x-mx,h.y-my)));
+    }
+    const back=H.find(h=>t-h.t<=110)||H[0];
+    const speedPx=back&&t>back.t?Math.hypot(S.hands.x-back.x,S.hands.y-back.y)/((t-back.t)/1000):0;
+    const still=spread<(P?0.035:0.08)*torso;
     if(still){ if(stillSince==null) stillSince=t; } else stillSince=null;
     if(phase==='address' && A && dist(S.hands,A.hands)<0.025*(A.torso||torso)) lastStillT=t;
     else if(still && phase!=='takeaway') lastStillT=t;
@@ -190,8 +203,23 @@ function createEngine(modeName, handed){
       case 'idle': setPhase('ready',t,ev); break;
       case 'ready': case 'finish':
         if(phase==='finish' && t-phaseT<1300) break;
-        if(addressLike() && stillSince!=null && t-stillSince>450){ captureAddress(t); setPhase('address',t,ev); }
+        if(addressLike() && stillSince!=null && t-stillSince>350){ captureAddress(t); setPhase('address',t,ev); }
         else if(phase==='finish'){ A=null; setPhase('ready',t,ev); }
+        else if(!P && feetIn()){
+          // no pause at address (people at an exhibition just swing): if the hands were low and
+          // centred a quarter-second ago and are now flying away, that was the address
+          const was=H.find(h=>t-h.t<=300&&t-h.t>=180);
+          const shMid=mid(S.lSh,S.rSh), hipMid=mid(S.lHip,S.rHip);
+          if(was && was.y>shMid.y+0.5*torso && Math.abs(was.x-hipMid.x)<0.6*torso
+             && Math.hypot(S.hands.x-was.x,S.hands.y-was.y)>0.22*torso && speedPx>1.2*torso){
+            captureAddress(was.t); A.hands={x:was.x,y:was.y}; lastStillT=was.t;
+            setPhase('address',was.t,ev);
+            swing={start:was.t, dmax:dist(S.hands,A.hands), tTop:t, top:null, headMax:0, swayMax:0, peak:0, samples:[],
+                   addr:measure(), cap:{}, ph:{}};
+            capture(ev,'address',was.t,swing.addr);
+            setPhase('takeaway',t,ev);
+          }
+        }
         break;
       case 'address':
         if(still && addressLike()) captureAddress(t);
