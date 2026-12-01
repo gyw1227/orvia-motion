@@ -1143,6 +1143,18 @@ svg.mk-layer{position:absolute;inset:0;width:100%;height:100%;overflow:visible;t
 .zc-video.now,.st-video.now{transition:none}
 .sf .sf-x{flex:0 0 auto;margin-left:-4px;align-self:flex-start}
 
+/* reload — top right of the session screen, always above the swing read */
+.zs-reload,.ip-reload{position:absolute;top:52px;right:20px;z-index:140;width:34px;height:34px;border-radius:50%;
+  display:grid;place-items:center;color:#18241C;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.16);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.zs-reload svg,.ip-reload svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.zs-reload:active,.ip-reload:active{transform:scale(.94)}
+/* the read leaves room for the reload button */
+.zs .record-overlay.sf.show{padding-top:94px}
+.sf-btns{display:flex;gap:8px}
+.sf-btns .btn{flex:1 1 0}
+.sf-btns .btn-ghost{flex:0 0 38%}
+
 </style>
 </head>
 <body>
@@ -4191,7 +4203,7 @@ document.addEventListener('click',e=>{
       if(!state.hasBaseline){ state.hasBaseline=true; state.baselineJustSet=true;
         DATA.user.baselineDate='Today'; }
       nav('report'); break; }
-    case 'sf-next': case 'sf-report': case 'sf-again': sfAct(act); break;
+    case 'sf-next': case 'sf-report': case 'sf-again': case 'sf-end': sfAct(act); break;
     case 'zs-cancel': stopZsTimer(); closeSwingFeedback(true); if(window.Live) Live.end(false); hideOverlay('#zs'); break;
   }
 });
@@ -4371,6 +4383,7 @@ function startSession(mission){
     <div class="notch" aria-hidden="true"></div>
     ${statusbarHTML()}
     <button class="zs-x" data-act="zs-cancel" aria-label="Cancel — don’t save">${svgIco(I.x)}</button>
+    <button class="zs-reload" type="button" aria-label="Reload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v4.6h-4.6"/></svg></button>
     <p class="zs-title">Put your phone down<br>and let it track your swing</p>
     <div class="zs-dial is-still">${zsDialSVG()}<div class="zs-puck"><img class="zs-prod" src="data:image/webp;base64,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" alt="" draggable="false"></div></div>
     <div class="zs-live">
@@ -4581,7 +4594,7 @@ function sfMount(){
   const zs=document.querySelector('#zs .zs'); if(!zs) return null;
   let o=zs.querySelector('#swingfb');
   if(!o){ o=document.createElement('div'); o.id='swingfb'; o.className='record-overlay sf'; zs.appendChild(o);
-    o.addEventListener('click',e=>{ if(e.target.classList.contains('record-back')) closeSwingFeedback(); }); }
+  }
   return o;
 }
 function sfScore(rec){
@@ -4600,7 +4613,10 @@ function swingFeedbackHTML(rec){
       </div>
       <div class="record-scroll">${reportContent(rec,{swing:true})}</div>
       <div class="sf-foot">
-        <button class="btn btn-primary" data-act="${done?'sf-report':'sf-next'}">${done?'See the session report':'Next swing'}</button>
+        <div class="sf-btns">
+          ${done?'':'<button class="btn btn-ghost" data-act="sf-end">End session</button>'}
+          <button class="btn btn-primary" data-act="${done?'sf-report':'sf-next'}">${done?'See the session report':'Next swing'}</button>
+        </div>
         <div class="small dim center sf-hint">${done?'Ten swings in — here’s how the whole set went.':'Or just take your address — the camera picks you back up.'}</div>
       </div>
     </div>`;
@@ -4622,11 +4638,7 @@ function showSheet(html, kind){
   hardCloseDetail(); swingStop(); clearTimeout(sfCloseT);
   o.innerHTML=html; sfKind=kind; sfOpenAt=performance.now();
   // the sheet's buttons answer on their own (touch first), not only through the page-wide click handler
-  o.querySelectorAll('[data-act^="sf-"]').forEach(b=>{
-    let fired=0;
-    const go=e=>{ e.preventDefault(); e.stopPropagation(); const now=performance.now(); if(now-fired<500) return; fired=now; sfAct(b.dataset.act); };
-    b.addEventListener('touchend', go, {passive:false}); b.addEventListener('click', go);
-  });
+
   if(window.Live && Live.hold) Live.hold(true);
   o.classList.remove('in'); o.classList.add('show');
   growFrom(o.querySelector('.record-card'), document.querySelector('#zs .zc-window'));   // rises out of the camera
@@ -4648,9 +4660,11 @@ function openSessionSheet(rec){
   curRecord=rec; state.reportPhase='address';
   showSheet(sessionSheetHTML(rec), 'session');
 }
+let sfTapAt=0, sfClosedAt=-1e9;
 function sfAct(act){
-  if(act==='sf-next'){ closeSwingFeedback(); return; }
-  if(act==='sf-report'){
+  const now=performance.now(); if(now-sfTapAt<450) return; sfTapAt=now;   // one tap, one action — touch and click both arrive
+  if(act==='sf-next'){ sfClosedAt=now; closeSwingFeedback(); return; }
+  if(act==='sf-report' || act==='sf-end'){
     const done=document.querySelector('#zs [data-act="zs-done"]');
     closeSwingFeedback(true);
     if(done) done.click(); else { try{ window.dispatchEvent(new CustomEvent('orvia:report')); }catch(_){} }
@@ -4671,6 +4685,7 @@ function closeSwingFeedback(now){
 }
 window.addEventListener('orvia:swing', e=>{
   const d=e.detail||{}; if(!d.rep || d.rep.type==='putt') return;
+  if(performance.now()-sfClosedAt<2500) return;      // walking back from the screen is not a swing to read
   setTimeout(()=>openSwingFeedback(d.rep), 650);     // let the finish land first
 });
 // stepping back into the address is the "next" — but never before the read has had 3 s
@@ -4680,6 +4695,21 @@ window.addEventListener('orvia:address', e=>{
   if(left<=0) closeSwingFeedback(); else { clearTimeout(sfCloseT); sfCloseT=setTimeout(closeSwingFeedback,left); }
 });
 window.ORVIA_UI = { openSwingFeedback, openSessionSheet, closeSwingFeedback };
+/* The sheet's buttons, its backdrop and the reload button answer at the very top of the page,
+   before anything else sees the tap — on a tablet a touch can otherwise end up as no click at all. */
+function sfTapTarget(e){
+  const SEL='#swingfb [data-act^="sf-"], #swingfb .record-back, .zs-reload, .ip-reload';
+  let el=e.target && e.target.closest ? e.target.closest(SEL) : null;
+  const p=e.changedTouches?e.changedTouches[0]:e;
+  if(!el && p && p.clientX!=null){ const h=document.elementFromPoint(p.clientX,p.clientY); el=h&&h.closest?h.closest(SEL):null; }
+  return el;
+}
+['touchend','pointerup','click'].forEach(type=>window.addEventListener(type, e=>{
+  const el=sfTapTarget(e); if(!el) return;
+  e.preventDefault(); e.stopPropagation();
+  if(el.classList.contains('zs-reload')||el.classList.contains('ip-reload')){ location.reload(); return; }
+  sfAct(el.classList.contains('record-back') ? (sfKind==='swing'?'sf-next':'sf-again') : el.dataset.act);
+}, {capture:true, passive:false}));
 
 /* ================================================================= INIT === */
 function init(){

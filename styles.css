@@ -1134,3 +1134,15 @@ svg.mk-layer{position:absolute;inset:0;width:100%;height:100%;overflow:visible;t
 /* no fade when the camera answers — the picture is there at 0 s */
 .zc-video.now,.st-video.now{transition:none}
 .sf .sf-x{flex:0 0 auto;margin-left:-4px;align-self:flex-start}
+
+/* reload — top right of the session screen, always above the swing read */
+.zs-reload,.ip-reload{position:absolute;top:52px;right:20px;z-index:140;width:34px;height:34px;border-radius:50%;
+  display:grid;place-items:center;color:#18241C;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.16);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.zs-reload svg,.ip-reload svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.zs-reload:active,.ip-reload:active{transform:scale(.94)}
+/* the read leaves room for the reload button */
+.zs .record-overlay.sf.show{padding-top:94px}
+.sf-btns{display:flex;gap:8px}
+.sf-btns .btn{flex:1 1 0}
+.sf-btns .btn-ghost{flex:0 0 38%}

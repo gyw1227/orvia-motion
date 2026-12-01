@@ -1464,7 +1464,7 @@ document.addEventListener('click',e=>{
       if(!state.hasBaseline){ state.hasBaseline=true; state.baselineJustSet=true;
         DATA.user.baselineDate='Today'; }
       nav('report'); break; }
-    case 'sf-next': case 'sf-report': case 'sf-again': sfAct(act); break;
+    case 'sf-next': case 'sf-report': case 'sf-again': case 'sf-end': sfAct(act); break;
     case 'zs-cancel': stopZsTimer(); closeSwingFeedback(true); if(window.Live) Live.end(false); hideOverlay('#zs'); break;
   }
 });
@@ -1644,6 +1644,7 @@ function startSession(mission){
     <div class="notch" aria-hidden="true"></div>
     ${statusbarHTML()}
     <button class="zs-x" data-act="zs-cancel" aria-label="Cancel — don’t save">${svgIco(I.x)}</button>
+    <button class="zs-reload" type="button" aria-label="Reload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v4.6h-4.6"/></svg></button>
     <p class="zs-title">Put your phone down<br>and let it track your swing</p>
     <div class="zs-dial is-still">${zsDialSVG()}<div class="zs-puck"><img class="zs-prod" src="product-78.webp" alt="" draggable="false"></div></div>
     <div class="zs-live">
@@ -1854,7 +1855,7 @@ function sfMount(){
   const zs=document.querySelector('#zs .zs'); if(!zs) return null;
   let o=zs.querySelector('#swingfb');
   if(!o){ o=document.createElement('div'); o.id='swingfb'; o.className='record-overlay sf'; zs.appendChild(o);
-    o.addEventListener('click',e=>{ if(e.target.classList.contains('record-back')) closeSwingFeedback(); }); }
+  }
   return o;
 }
 function sfScore(rec){
@@ -1873,7 +1874,10 @@ function swingFeedbackHTML(rec){
       </div>
       <div class="record-scroll">${reportContent(rec,{swing:true})}</div>
       <div class="sf-foot">
-        <button class="btn btn-primary" data-act="${done?'sf-report':'sf-next'}">${done?'See the session report':'Next swing'}</button>
+        <div class="sf-btns">
+          ${done?'':'<button class="btn btn-ghost" data-act="sf-end">End session</button>'}
+          <button class="btn btn-primary" data-act="${done?'sf-report':'sf-next'}">${done?'See the session report':'Next swing'}</button>
+        </div>
         <div class="small dim center sf-hint">${done?'Ten swings in — here’s how the whole set went.':'Or just take your address — the camera picks you back up.'}</div>
       </div>
     </div>`;
@@ -1895,11 +1899,7 @@ function showSheet(html, kind){
   hardCloseDetail(); swingStop(); clearTimeout(sfCloseT);
   o.innerHTML=html; sfKind=kind; sfOpenAt=performance.now();
   // the sheet's buttons answer on their own (touch first), not only through the page-wide click handler
-  o.querySelectorAll('[data-act^="sf-"]').forEach(b=>{
-    let fired=0;
-    const go=e=>{ e.preventDefault(); e.stopPropagation(); const now=performance.now(); if(now-fired<500) return; fired=now; sfAct(b.dataset.act); };
-    b.addEventListener('touchend', go, {passive:false}); b.addEventListener('click', go);
-  });
+
   if(window.Live && Live.hold) Live.hold(true);
   o.classList.remove('in'); o.classList.add('show');
   growFrom(o.querySelector('.record-card'), document.querySelector('#zs .zc-window'));   // rises out of the camera
@@ -1921,9 +1921,11 @@ function openSessionSheet(rec){
   curRecord=rec; state.reportPhase='address';
   showSheet(sessionSheetHTML(rec), 'session');
 }
+let sfTapAt=0, sfClosedAt=-1e9;
 function sfAct(act){
-  if(act==='sf-next'){ closeSwingFeedback(); return; }
-  if(act==='sf-report'){
+  const now=performance.now(); if(now-sfTapAt<450) return; sfTapAt=now;   // one tap, one action — touch and click both arrive
+  if(act==='sf-next'){ sfClosedAt=now; closeSwingFeedback(); return; }
+  if(act==='sf-report' || act==='sf-end'){
     const done=document.querySelector('#zs [data-act="zs-done"]');
     closeSwingFeedback(true);
     if(done) done.click(); else { try{ window.dispatchEvent(new CustomEvent('orvia:report')); }catch(_){} }
@@ -1944,6 +1946,7 @@ function closeSwingFeedback(now){
 }
 window.addEventListener('orvia:swing', e=>{
   const d=e.detail||{}; if(!d.rep || d.rep.type==='putt') return;
+  if(performance.now()-sfClosedAt<2500) return;      // walking back from the screen is not a swing to read
   setTimeout(()=>openSwingFeedback(d.rep), 650);     // let the finish land first
 });
 // stepping back into the address is the "next" — but never before the read has had 3 s
@@ -1953,6 +1956,21 @@ window.addEventListener('orvia:address', e=>{
   if(left<=0) closeSwingFeedback(); else { clearTimeout(sfCloseT); sfCloseT=setTimeout(closeSwingFeedback,left); }
 });
 window.ORVIA_UI = { openSwingFeedback, openSessionSheet, closeSwingFeedback };
+/* The sheet's buttons, its backdrop and the reload button answer at the very top of the page,
+   before anything else sees the tap — on a tablet a touch can otherwise end up as no click at all. */
+function sfTapTarget(e){
+  const SEL='#swingfb [data-act^="sf-"], #swingfb .record-back, .zs-reload, .ip-reload';
+  let el=e.target && e.target.closest ? e.target.closest(SEL) : null;
+  const p=e.changedTouches?e.changedTouches[0]:e;
+  if(!el && p && p.clientX!=null){ const h=document.elementFromPoint(p.clientX,p.clientY); el=h&&h.closest?h.closest(SEL):null; }
+  return el;
+}
+['touchend','pointerup','click'].forEach(type=>window.addEventListener(type, e=>{
+  const el=sfTapTarget(e); if(!el) return;
+  e.preventDefault(); e.stopPropagation();
+  if(el.classList.contains('zs-reload')||el.classList.contains('ip-reload')){ location.reload(); return; }
+  sfAct(el.classList.contains('record-back') ? (sfKind==='swing'?'sf-next':'sf-again') : el.dataset.act);
+}, {capture:true, passive:false}));
 
 /* ================================================================= INIT === */
 function init(){
