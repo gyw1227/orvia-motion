@@ -60,6 +60,7 @@
   }
 
   function start(demo){
+    try{ lastDemo=!!demo; }catch(_){}
     $('#mcSheet').hidden=true; $('#mcDemo').hidden=true;
     if(window.ORVIA_UI) ORVIA_UI.closeSwingFeedback(true);
     const zs=$('#zs .zs');
@@ -114,6 +115,9 @@
   // the tenth swing's read offers the session report; these come from its buttons
   window.addEventListener('orvia:report', ()=>{ if(running) stop(); });
   window.addEventListener('orvia:again', ()=>start(false));
+  // the reset button: the same kind of session again from zero, no page reload
+  let lastDemo=false;
+  window.ORVIA_IPAD_RESET=()=>{ $('#mcSheet').hidden=true; start(lastDemo); };
 
   // load and warm the tracker while the start screen is up, so Start is instant
   if(window.Live && Live.preload) Live.preload();

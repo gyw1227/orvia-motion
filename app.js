@@ -1633,18 +1633,20 @@ function showZsCam(N, first){
   setTimeout(()=>{ const c=zs.querySelector('.zs-cam'); if(c) c.classList.add('show'); }, 40);
 }
 
-function startSession(mission){
+function startSession(mission, opts){
+  opts=opts||{};
   stopZsTimer();
   let z=$('#zs');
   if(!z){ z=document.createElement('div'); z.id='zs'; z.className='overlay'; document.body.appendChild(z); }
   const m=mission||DATA.mission, first=!state.hasBaseline;
+  state.zsMission=m;
   state.sessionType = m.mode==='Putt' ? 'putt' : 'swing';   // decides the report layout
   const N=m.sets||10, name=first?'Baseline session':(m.title||'Practice');
   z.innerHTML=`<div class="zs">
     <div class="notch" aria-hidden="true"></div>
     ${statusbarHTML()}
     <button class="zs-x" data-act="zs-cancel" aria-label="Cancel — don’t save">${svgIco(I.x)}</button>
-    <button class="zs-reload" type="button" aria-label="Reload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v4.6h-4.6"/></svg></button>
+    <button class="zs-reload" type="button" aria-label="Reset the session"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v4.6h-4.6"/></svg></button>
     <p class="zs-title">Put your phone down<br>and let it track your swing</p>
     <div class="zs-dial is-still">${zsDialSVG()}<div class="zs-puck"><img class="zs-prod" src="product-78.webp" alt="" draggable="false"></div></div>
     <div class="zs-live">
@@ -1671,7 +1673,8 @@ function startSession(mission){
   // Driven by the clock, not by a chain of timers: if the page is busy for a moment
   // (the tracker waking up on a slow tablet) the count shows the right number the
   // instant it can, instead of sitting on "5".
-  const cue=$('#zsCue'), live=$('#zsLive'), cueT0=performance.now();
+  // a reset skips the count-in: the camera is back at once
+  const cue=$('#zsCue'), live=$('#zsLive'), cueT0=performance.now()-(opts.quick?ZS_CUES.length*1000:0);
   let shown=0;
   const beat=()=>{
     const i=Math.floor((performance.now()-cueT0)/1000);
@@ -1965,8 +1968,16 @@ function sfTapTarget(e){
   if(!el && p && p.clientX!=null){ const h=document.elementFromPoint(p.clientX,p.clientY); el=h&&h.closest?h.closest(SEL):null; }
   return el;
 }
+/* Reset = the same session from zero: swings, clock and read cleared, camera straight back.
+   (It used to reload the page, which dropped you back on the launch screen.) */
+function resetSession(){
+  closeSwingFeedback(true);
+  if(typeof window.ORVIA_IPAD_RESET==='function'){ window.ORVIA_IPAD_RESET(); return; }
+  const m=state.zsMission; if(!m || !$('#zs.show')){ location.reload(); return; }
+  startSession(m, {quick:true});
+}
 function sfActivate(el){
-  if(el.classList.contains('zs-reload')||el.classList.contains('ip-reload')){ location.reload(); return; }
+  if(el.classList.contains('zs-reload')||el.classList.contains('ip-reload')){ resetSession(); return; }
   if(el.classList.contains('record-back')){ sfAct(sfKind==='swing'?'sf-next':'sf-again'); return; }
   if(el.dataset && /^sf-/.test(el.dataset.act||'')){ sfAct(el.dataset.act); return; }
   _passClick=true; try{ el.click(); } finally { _passClick=false; }

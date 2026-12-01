@@ -905,7 +905,7 @@ svg.mk-layer{position:absolute;inset:0;width:100%;height:100%;overflow:visible;t
    lens in image coordinates instead of guessed against the stage. */
 .cp-img{position:absolute;left:12%;top:15%;height:122%;aspect-ratio:760/2460}
 .cp-shot{display:block;width:100%;height:100%;
-  filter:drop-shadow(0 14px 18px rgba(24,30,20,.12))}
+  filter:saturate(.45) drop-shadow(0 14px 18px rgba(24,30,20,.12))}   /* the render's lilac cast, toned down to the app's neutrals */
 /* a soft green halo on the lens, echoing the ring on the product */
 .cp-ring{position:absolute;left:45.2%;top:14.9%;width:33%;aspect-ratio:1/1;border-radius:50%;
   background:radial-gradient(circle,rgba(96,168,72,.34),transparent 66%);
@@ -1281,7 +1281,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden;back
   <div id="zs">
    <div class="zs">
     <div class="statusbar" aria-hidden="true"><span class="sb-time">Motion tracking</span><span class="sb-right ip-mode" id="ipMode">Mid Iron · 510 mm</span></div>
-    <button class="ip-reload" type="button" aria-label="Reload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v4.6h-4.6"/></svg></button>
+    <button class="ip-reload" type="button" aria-label="Reset the session"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v4.6h-4.6"/></svg></button>
     <p class="zs-title">Prop the iPad up, step back and swing</p>
     <div class="zs-live">
       <div class="zs-live-set" id="zsLive">
@@ -4517,18 +4517,20 @@ function showZsCam(N, first){
   setTimeout(()=>{ const c=zs.querySelector('.zs-cam'); if(c) c.classList.add('show'); }, 40);
 }
 
-function startSession(mission){
+function startSession(mission, opts){
+  opts=opts||{};
   stopZsTimer();
   let z=$('#zs');
   if(!z){ z=document.createElement('div'); z.id='zs'; z.className='overlay'; document.body.appendChild(z); }
   const m=mission||DATA.mission, first=!state.hasBaseline;
+  state.zsMission=m;
   state.sessionType = m.mode==='Putt' ? 'putt' : 'swing';   // decides the report layout
   const N=m.sets||10, name=first?'Baseline session':(m.title||'Practice');
   z.innerHTML=`<div class="zs">
     <div class="notch" aria-hidden="true"></div>
     ${statusbarHTML()}
     <button class="zs-x" data-act="zs-cancel" aria-label="Cancel — don’t save">${svgIco(I.x)}</button>
-    <button class="zs-reload" type="button" aria-label="Reload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v4.6h-4.6"/></svg></button>
+    <button class="zs-reload" type="button" aria-label="Reset the session"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.2v4.6h-4.6"/></svg></button>
     <p class="zs-title">Put your phone down<br>and let it track your swing</p>
     <div class="zs-dial is-still">${zsDialSVG()}<div class="zs-puck"><img class="zs-prod" src="product-78.webp" alt="" draggable="false"></div></div>
     <div class="zs-live">
@@ -4555,7 +4557,8 @@ function startSession(mission){
   // Driven by the clock, not by a chain of timers: if the page is busy for a moment
   // (the tracker waking up on a slow tablet) the count shows the right number the
   // instant it can, instead of sitting on "5".
-  const cue=$('#zsCue'), live=$('#zsLive'), cueT0=performance.now();
+  // a reset skips the count-in: the camera is back at once
+  const cue=$('#zsCue'), live=$('#zsLive'), cueT0=performance.now()-(opts.quick?ZS_CUES.length*1000:0);
   let shown=0;
   const beat=()=>{
     const i=Math.floor((performance.now()-cueT0)/1000);
@@ -4849,8 +4852,16 @@ function sfTapTarget(e){
   if(!el && p && p.clientX!=null){ const h=document.elementFromPoint(p.clientX,p.clientY); el=h&&h.closest?h.closest(SEL):null; }
   return el;
 }
+/* Reset = the same session from zero: swings, clock and read cleared, camera straight back.
+   (It used to reload the page, which dropped you back on the launch screen.) */
+function resetSession(){
+  closeSwingFeedback(true);
+  if(typeof window.ORVIA_IPAD_RESET==='function'){ window.ORVIA_IPAD_RESET(); return; }
+  const m=state.zsMission; if(!m || !$('#zs.show')){ location.reload(); return; }
+  startSession(m, {quick:true});
+}
 function sfActivate(el){
-  if(el.classList.contains('zs-reload')||el.classList.contains('ip-reload')){ location.reload(); return; }
+  if(el.classList.contains('zs-reload')||el.classList.contains('ip-reload')){ resetSession(); return; }
   if(el.classList.contains('record-back')){ sfAct(sfKind==='swing'?'sf-next':'sf-again'); return; }
   if(el.dataset && /^sf-/.test(el.dataset.act||'')){ sfAct(el.dataset.act); return; }
   _passClick=true; try{ el.click(); } finally { _passClick=false; }
@@ -4975,6 +4986,7 @@ if(!window.ORVIA_EMBED) init();          // the iPad tracking page borrows the r
   }
 
   function start(demo){
+    try{ lastDemo=!!demo; }catch(_){}
     $('#mcSheet').hidden=true; $('#mcDemo').hidden=true;
     if(window.ORVIA_UI) ORVIA_UI.closeSwingFeedback(true);
     const zs=$('#zs .zs');
@@ -5029,6 +5041,9 @@ if(!window.ORVIA_EMBED) init();          // the iPad tracking page borrows the r
   // the tenth swing's read offers the session report; these come from its buttons
   window.addEventListener('orvia:report', ()=>{ if(running) stop(); });
   window.addEventListener('orvia:again', ()=>start(false));
+  // the reset button: the same kind of session again from zero, no page reload
+  let lastDemo=false;
+  window.ORVIA_IPAD_RESET=()=>{ $('#mcSheet').hidden=true; start(lastDemo); };
 
   // load and warm the tracker while the start screen is up, so Start is instant
   if(window.Live && Live.preload) Live.preload();

@@ -905,7 +905,7 @@ svg.mk-layer{position:absolute;inset:0;width:100%;height:100%;overflow:visible;t
    lens in image coordinates instead of guessed against the stage. */
 .cp-img{position:absolute;left:12%;top:15%;height:122%;aspect-ratio:760/2460}
 .cp-shot{display:block;width:100%;height:100%;
-  filter:drop-shadow(0 14px 18px rgba(24,30,20,.12))}
+  filter:saturate(.45) drop-shadow(0 14px 18px rgba(24,30,20,.12))}   /* the render's lilac cast, toned down to the app's neutrals */
 /* a soft green halo on the lens, echoing the ring on the product */
 .cp-ring{position:absolute;left:45.2%;top:14.9%;width:33%;aspect-ratio:1/1;border-radius:50%;
   background:radial-gradient(circle,rgba(96,168,72,.34),transparent 66%);
