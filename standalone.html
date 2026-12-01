@@ -4704,12 +4704,52 @@ function sfTapTarget(e){
   if(!el && p && p.clientX!=null){ const h=document.elementFromPoint(p.clientX,p.clientY); el=h&&h.closest?h.closest(SEL):null; }
   return el;
 }
-['touchend','pointerup','click'].forEach(type=>window.addEventListener(type, e=>{
-  const el=sfTapTarget(e); if(!el) return;
-  e.preventDefault(); e.stopPropagation();
+function sfActivate(el){
   if(el.classList.contains('zs-reload')||el.classList.contains('ip-reload')){ location.reload(); return; }
-  sfAct(el.classList.contains('record-back') ? (sfKind==='swing'?'sf-next':'sf-again') : el.dataset.act);
-}, {capture:true, passive:false}));
+  if(el.classList.contains('record-back')){ sfAct(sfKind==='swing'?'sf-next':'sf-again'); return; }
+  if(el.dataset && /^sf-/.test(el.dataset.act||'')){ sfAct(el.dataset.act); return; }
+  _passClick=true; try{ el.click(); } finally { _passClick=false; }
+}
+// mouse / desktop: a click on these controls is taken at the top of the page
+window.addEventListener('click', e=>{
+  if(_passClick || !e.isTrusted) return;     // our own el.click() / done.click() go straight through
+  if(performance.now()-_tapDone<700){ e.preventDefault(); e.stopPropagation(); return; }   // the tap already did it
+  const el=sfTapTarget(e); if(!el) return;
+  e.preventDefault(); e.stopPropagation(); sfActivate(el);
+}, {capture:true});
+
+/* Touch during a session: the tap is matched to the control by where the finger lifted,
+   against each control's on-screen box — not by whatever element the browser thinks is on
+   top. On iPad Safari the scaled phone beside the stand camera could lose every tap to an
+   invisible layer; this reads the tap no matter what sits above it. A drag is not a tap. */
+let _passClick=false, _tapDone=0, _touch0=null;
+function sessionControls(){
+  const zs=document.querySelector('#zs.show .zs'); const ipad=document.querySelector('.ipad-screen');
+  if(!zs && !ipad) return [];
+  const sheet=document.querySelector('#swingfb.show');
+  const list = sheet ? [...sheet.querySelectorAll('[data-act], .record-back')]
+                     : [...document.querySelectorAll('#zs .zs [data-act], #zs .zs .zc-modes button, #zs .zs button')];
+  document.querySelectorAll('.zs-reload, .ip-reload').forEach(b=>list.push(b));
+  return list;
+}
+function controlAt(x,y){
+  let best=null, area=Infinity;
+  for(const el of sessionControls()){
+    const r=el.getBoundingClientRect(); if(!r.width||!r.height) continue;
+    if(x>=r.left-4 && x<=r.right+4 && y>=r.top-4 && y<=r.bottom+4){ const a=r.width*r.height; if(a<area){ area=a; best=el; } }
+  }
+  return best;
+}
+window.addEventListener('touchstart', e=>{
+  const t=e.touches&&e.touches[0]; _touch0 = t ? {x:t.clientX, y:t.clientY, t:performance.now()} : null;
+}, {capture:true, passive:true});
+window.addEventListener('touchend', e=>{
+  const t=e.changedTouches&&e.changedTouches[0]; if(!t || !_touch0) return;
+  if(Math.hypot(t.clientX-_touch0.x, t.clientY-_touch0.y)>12 || performance.now()-_touch0.t>800) return;   // a scroll or a hold
+  const el=controlAt(t.clientX, t.clientY); if(!el) return;
+  e.preventDefault(); e.stopPropagation(); _tapDone=performance.now();
+  sfActivate(el);
+}, {capture:true, passive:false});
 
 /* ================================================================= INIT === */
 function init(){
