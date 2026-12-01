@@ -607,7 +607,7 @@ function attachCam(){
   if(!L.on || !L.zs) return;
   const win=L.zs.querySelector('.zc-inner'); if(!win) return;
   win.classList.add('is-live');
-  win.insertAdjacentHTML('afterbegin', `<video class="zc-video" playsinline muted autoplay></video>`);
+  win.insertAdjacentHTML('afterbegin', `<video class="zc-video" playsinline webkit-playsinline muted autoplay disablepictureinpicture disableremoteplayback x-webkit-airplay="deny" tabindex="-1"></video>`);
   win.insertAdjacentHTML('beforeend', `<canvas class="zc-canvas" aria-hidden="true"></canvas>
     <div class="zc-modes" role="radiogroup" aria-label="Balance mode">${MODE_ORDER.map(n=>
       `<button type="button" role="radio" data-mode="${n}" aria-checked="${n===L.mode}">${MODES[n].short}</button>`).join('')}</div>
@@ -859,7 +859,8 @@ function onEvent(e, lm){
     if(e.phase==='address'){ emit('orvia:address', {n:L.swings.length, demo:L.source==='demo'}); if(L.swings.length<L.sets) hideSwingCard(); L.trail=[]; L.curFrames={}; SND.lock(); if(!L._saidLaser){ L._saidLaser=true; say('Laser on. Swing when ready.'); } }
     if(L.stand) L.stand.setPhase(e.phase);
   } else if(e.type==='capture'){
-    grabFrame(e.phase, e.t);
+    // the report shows the hand-made dot figures now — no per-frame cut-outs to compute mid-session
+    if(window.ORVIA_LIVE_FRAMES) grabFrame(e.phase, e.t);
   } else if(e.type==='impact'){
     SND.impact(MODES[L.mode]);
     if(lm) L.flashes.push({t:performance.now(), p:{x:(lm[15].x+lm[16].x)/2, y:(lm[15].y+lm[16].y)/2}});
@@ -889,7 +890,7 @@ function onSwing(rep){
   if(done){ const b=L.zs&&L.zs.querySelector('.zs-end'); if(b) b.textContent='End session — see your report';
     SND.lock(); try{ window.dispatchEvent(new CustomEvent('orvia:setdone',{detail:{swings:n}})); }catch(e){} }
   // cut the silhouettes out of this swing's frames while the golfer resets
-  setTimeout(()=>refineFrames(rep), 700);
+  if(window.ORVIA_LIVE_FRAMES) setTimeout(()=>refineFrames(rep), 700);   // off: it held the page for seconds on a tablet
 }
 
 /* the instant read after every swing — sits in the camera window until the next address */
@@ -1293,7 +1294,7 @@ function mountStand(){
   if(document.documentElement.hasAttribute('data-no-stand')) return;   // tablet-portrait page: one camera window only
   const logo = (document.querySelector('.launch-logo')||{}).src || 'logo-orvia-word.webp';
   z.insertAdjacentHTML('afterbegin', `<section class="stand" aria-label="Stand camera">
-    <video class="st-video" playsinline muted autoplay></video>
+    <video class="st-video" playsinline webkit-playsinline muted autoplay disablepictureinpicture disableremoteplayback x-webkit-airplay="deny" tabindex="-1"></video>
     <div class="st-scan" aria-hidden="true"></div>
     <canvas class="st-canvas" aria-hidden="true"></canvas>
     <div class="st-top">
@@ -1537,4 +1538,22 @@ const Live = {
   get _state(){ return L; }
 };
 window.Live = Live;
+/* ?probe=1 — a small on-screen log of every touch the page receives, and what was under it.
+   For checking a tablet where taps seem to vanish. */
+if(/[?&]probe=1/.test(location.search)){
+  const box=document.createElement('div');
+  box.style.cssText='position:fixed;left:8px;bottom:8px;z-index:2147483647;max-width:46vw;font:11px/1.35 ui-monospace,Menlo,monospace;color:#D0FF00;background:rgba(0,0,0,.78);padding:6px 8px;border-radius:8px;pointer-events:none;white-space:pre-wrap';
+  const lines=[]; const log=s=>{ lines.push(s); while(lines.length>9) lines.shift(); box.textContent=lines.join('\n'); };
+  const name=el=>!el?'—':(el.tagName.toLowerCase()+(el.id?'#'+el.id:'')+(typeof el.className==='string'&&el.className?'.'+el.className.trim().split(/\s+/).slice(0,2).join('.'):''));
+  const dot=(x,y,c)=>{ const d=document.createElement('div'); d.style.cssText=`position:fixed;left:${x-9}px;top:${y-9}px;width:18px;height:18px;border-radius:50%;border:2px solid ${c};z-index:2147483646;pointer-events:none`; document.body.appendChild(d); setTimeout(()=>d.remove(),900); };
+  ['touchstart','touchend','click'].forEach(type=>window.addEventListener(type,e=>{
+    const p=e.changedTouches?e.changedTouches[0]:e; const x=Math.round(p.clientX), y=Math.round(p.clientY);
+    log(`${type} ${x},${y} target ${name(e.target)} · top ${name(document.elementFromPoint(x,y))}`);
+    if(type!=='click') dot(x,y,type==='touchstart'?'#D0FF00':'#ff6b6b');
+  },{capture:true,passive:true}));
+  addEventListener('error',e=>log('JS error: '+e.message));
+  const put=()=>{ if(!box.isConnected) document.body.appendChild(box); };
+  if(document.body) put(); else document.addEventListener('DOMContentLoaded',put);
+  log('probe on — tap anywhere');
+}
 })();

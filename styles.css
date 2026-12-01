@@ -1146,3 +1146,8 @@ svg.mk-layer{position:absolute;inset:0;width:100%;height:100%;overflow:visible;t
 .sf-btns{display:flex;gap:8px}
 .sf-btns .btn{flex:1 1 0}
 .sf-btns .btn-ghost{flex:0 0 38%}
+
+/* camera pictures are pictures, never touch targets — on iPad Safari a live <video>
+   layer can swallow every tap over it, and the canvas above it has nothing to tap */
+.zc-video,.zc-canvas,.st-video,.st-canvas,.zc-feed,.zc-frame,.zc-pose{pointer-events:none!important;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.stand{-webkit-touch-callout:none}
