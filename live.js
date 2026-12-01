@@ -492,9 +492,9 @@ function coachLine(rep){
   const lo=pick && c[pick].v<c[pick].r[0], ratio=rep.tempo.ratio.toFixed(1);
   const V={
     good: P ? ['Smooth stroke. Same pace again.','That one rolled true — repeat it.','Quiet head, even pace. Again.']
-            : [`That’s the one — ${ratio} to 1.`,'Clean from address to finish.','Balanced, full, on time. Again.','Good swing. Copy that rhythm.',`Smooth — ${v.toFixed(1)} m/s and in control.`],
-    tempo: lo ? ['Slower back. Let the top breathe.','Take the club back slower.',`Quick back — ${ratio} to 1. Ease it.`]
-              : ['Don’t hang at the top — go.','Swing through without the pause.',`${ratio} to 1 — start down sooner.`],
+            : ['That’s the one. Again.','Clean from address to finish.','Balanced, full, on time.','Good swing. Copy that rhythm.','Smooth and in control.'],
+    tempo: lo ? ['Slower back. Let the top breathe.','Take the club back slower.','Quick back — ease it.']
+              : ['Don’t hang at the top — go.','Swing through without the pause.','Start down sooner.'],
     head: P ? ['Head still until the putt is gone.','Eyes down — keep the head quiet.'] : ['Keep your head still through the ball.','Head drifted — stay centred.','Quiet head. Let the body turn under it.'],
     sway: ['Quiet the knees. Rock from the shoulders.','Less body — let the shoulders rock.'],
     rock: lo ? ['A longer stroke — rock the shoulders more.','Bigger shoulder rock.'] : ['Shorter back. Match it to the distance.','Trim the backstroke.'],
@@ -509,7 +509,6 @@ function coachLine(rep){
   };
   let text=pickLine(V[pick||'good'], seed);
   // speed, said only when it moved — one clause, before the posture note
-  if(!P && prev && Math.abs(dv)>=0.6) text = `${dv>0?'Faster':'Slower'} hands (${dv>0?'+':'−'}${Math.abs(dv).toFixed(1)} m/s). ` + text;
   _lastLines=[..._lastLines.slice(-2), text.replace(/^.*?m\/s\)\. /,'')];
   return { key:pick||'good', level:pick?c[pick].st:'good', text };
 }
